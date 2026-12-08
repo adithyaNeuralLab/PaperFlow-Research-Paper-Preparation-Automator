@@ -8,6 +8,35 @@ import re
 
 from .metadata import generate_citation_key
 from .models import PaperRecord
+from .plugins import default_registry
+
+CUSTOM_TEMPLATES: dict[str, str] = {}
+
+
+def register_citation_template(name: str, template: str) -> None:
+    """Register a custom institutional or journal citation template.
+
+    Available placeholders: {authors}, {year}, {title}, {venue}, {volume}, {issue}, {pages}, {doi}, {url}, {key}
+    """
+    CUSTOM_TEMPLATES[name.lower()] = template
+
+
+def format_with_template(record: PaperRecord, template: str) -> str:
+    """Format a PaperRecord using a placeholder template string."""
+    authors_str = ", ".join(a.format_last_first() for a in record.authors) if record.authors else "Anonymous"
+    rendered = template.format(
+        authors=authors_str,
+        year=str(record.year) if record.year else "n.d.",
+        title=record.title or "Untitled",
+        venue=record.venue or "",
+        volume=record.volume or "",
+        issue=record.issue or "",
+        pages=record.pages or "",
+        doi=record.doi or "",
+        url=record.url or "",
+        key=record.citation_key or record.paper_id,
+    )
+    return re.sub(r"\s+", " ", rendered).strip()
 
 
 def ensure_unique_citation_keys(records: list[PaperRecord]) -> None:
@@ -196,12 +225,24 @@ def _initials(first_name: str) -> str:
     return " ".join(f"{p[0].upper()}." for p in parts)
 
 
+def _compact_initials(first_name: str) -> str:
+    parts = [p.strip() for p in re.split(r"[\s\-]+", first_name) if p.strip()]
+    return "".join(p[0].upper() for p in parts)
+
+
 def format_citation(record: PaperRecord, style: str = "apa") -> str:
-    """Format a single PaperRecord into APA, IEEE, MLA, or Chicago style."""
+    """Format a PaperRecord into APA, IEEE, MLA, Chicago, Vancouver, Harvard, ACM, Nature, Springer, Elsevier, or custom style."""
     style_low = style.lower()
     year_str = str(record.year) if record.year else "n.d."
     title_str = record.title or "Untitled"
     venue_str = record.venue or ""
+
+    if style_low in CUSTOM_TEMPLATES:
+        return format_with_template(record, CUSTOM_TEMPLATES[style_low])
+
+    plugin = default_registry.get("citation_formatter", style_low)
+    if plugin is not None:
+        return plugin(record) if callable(plugin) else plugin.format(record)
 
     if style_low == "apa":
         if not record.authors:
@@ -307,7 +348,143 @@ def format_citation(record: PaperRecord, style: str = "apa") -> str:
             parts.append(f"https://doi.org/{record.doi}.")
         return " ".join(parts)
 
-    raise ValueError(f"Unsupported citation style '{style}'. Supported: apa, ieee, mla, chicago")
+    if style_low == "vancouver":
+        if not record.authors:
+            auth_str = "Anonymous"
+        elif len(record.authors) <= 6:
+            auth_str = ", ".join(f"{a.last_name} {_compact_initials(a.first_name)}".strip() for a in record.authors)
+        else:
+            auth_str = ", ".join(f"{a.last_name} {_compact_initials(a.first_name)}".strip() for a in record.authors[:6]) + ", et al"
+        parts = [f"{auth_str}.", f"{title_str}."]
+        if venue_str:
+            v = f"{venue_str}. {year_str}"
+            if record.volume:
+                v += f";{record.volume}"
+                if record.issue:
+                    v += f"({record.issue})"
+            if record.pages:
+                v += f":{record.pages}"
+            parts.append(f"{v}.")
+        else:
+            parts.append(f"{year_str}.")
+        if record.doi:
+            parts.append(f"doi:{record.doi}")
+        return " ".join(parts)
+
+    if style_low == "harvard":
+        if not record.authors:
+            auth_str = "Anonymous"
+        elif len(record.authors) == 1:
+            a = record.authors[0]
+            auth_str = f"{a.last_name}, {_initials(a.first_name)}".strip(", ")
+        elif len(record.authors) <= 3:
+            formatted = [f"{a.last_name}, {_initials(a.first_name)}".strip(", ") for a in record.authors]
+            auth_str = ", ".join(formatted[:-1]) + " and " + formatted[-1]
+        else:
+            a = record.authors[0]
+            auth_str = f"{a.last_name}, {_initials(a.first_name)} et al.".strip()
+        parts = [f"{auth_str} ({year_str})", f"'{title_str}',"]
+        if venue_str:
+            v = venue_str
+            if record.volume:
+                v += f", {record.volume}"
+                if record.issue:
+                    v += f"({record.issue})"
+            if record.pages:
+                v += f", pp. {record.pages}"
+            parts.append(f"{v}.")
+        if record.doi:
+            parts.append(f"Available at: https://doi.org/{record.doi}.")
+        return " ".join(parts)
+
+    if style_low == "acm":
+        if not record.authors:
+            auth_str = "Anonymous"
+        elif len(record.authors) == 1:
+            auth_str = record.authors[0].format_first_last()
+        elif len(record.authors) == 2:
+            auth_str = f"{record.authors[0].format_first_last()} and {record.authors[1].format_first_last()}"
+        else:
+            auth_str = ", ".join(a.format_first_last() for a in record.authors[:-1]) + ", and " + record.authors[-1].format_first_last()
+        parts = [f"{auth_str}.", f"{year_str}.", f"{title_str}."]
+        if venue_str:
+            v = f"In {venue_str}" if record.entry_type == "inproceedings" else venue_str
+            if record.volume:
+                v += f" {record.volume}"
+                if record.issue:
+                    v += f", {record.issue}"
+            if record.pages:
+                v += f", {record.pages}"
+            parts.append(f"{v}.")
+        if record.doi:
+            parts.append(f"https://doi.org/{record.doi}")
+        return " ".join(parts)
+
+    if style_low == "nature":
+        if not record.authors:
+            auth_str = "Anonymous"
+        elif len(record.authors) <= 5:
+            auth_str = ", ".join(f"{a.last_name}, {_initials(a.first_name)}".strip(", ") for a in record.authors)
+        else:
+            a = record.authors[0]
+            auth_str = f"{a.last_name}, {_initials(a.first_name)} et al.".strip()
+        parts = [auth_str, f"{title_str}."]
+        if venue_str:
+            v = venue_str
+            if record.volume:
+                v += f" {record.volume},"
+            if record.pages:
+                v += f" {record.pages}"
+            parts.append(f"{v} ({year_str}).")
+        else:
+            parts.append(f"({year_str}).")
+        if record.doi:
+            parts.append(f"https://doi.org/{record.doi}")
+        return " ".join(parts)
+
+    if style_low == "springer":
+        if not record.authors:
+            auth_str = "Anonymous"
+        else:
+            auth_str = ", ".join(f"{a.last_name}, {_compact_initials(a.first_name)}.".strip() for a in record.authors)
+        parts = [f"{auth_str}:", f"{title_str}."]
+        if venue_str:
+            v = venue_str
+            if record.volume:
+                v += f" {record.volume},"
+            if record.pages:
+                v += f" {record.pages}"
+            parts.append(f"{v} ({year_str}).")
+        else:
+            parts.append(f"({year_str}).")
+        if record.doi:
+            parts.append(f"https://doi.org/{record.doi}")
+        return " ".join(parts)
+
+    if style_low == "elsevier":
+        if not record.authors:
+            auth_str = "Anonymous"
+        else:
+            auth_str = ", ".join(f"{_initials(a.first_name)} {a.last_name}".strip() for a in record.authors)
+        parts = [f"{auth_str},", f"{title_str},"]
+        if venue_str:
+            v = venue_str
+            if record.volume:
+                v += f" {record.volume}"
+            parts.append(f"{v} ({year_str})")
+        else:
+            parts.append(f"({year_str})")
+        if record.pages:
+            parts.append(f"{record.pages}.")
+        else:
+            parts[-1] += "."
+        if record.doi:
+            parts.append(f"https://doi.org/{record.doi}.")
+        return " ".join(parts)
+
+    raise ValueError(
+        f"Unsupported citation style '{style}'. Supported: apa, ieee, mla, chicago, vancouver, harvard, acm, nature, springer, elsevier"
+    )
 
 
 def export_citations(
@@ -317,17 +494,19 @@ def export_citations(
 ) -> Path:
     """Export PaperRecords to a citation file in the requested format."""
     fmt_low = fmt.lower()
+    text_styles = {"apa", "ieee", "mla", "chicago", "vancouver", "harvard", "acm", "nature", "springer", "elsevier"}
+    numbered_styles = {"ieee", "vancouver", "nature", "acm", "elsevier"}
     if fmt_low in ("bib", "bibtex"):
         content = to_bibtex(records)
     elif fmt_low == "ris":
         content = to_ris(records)
     elif fmt_low in ("csl", "csl-json", "json"):
         content = to_csl_json(records)
-    elif fmt_low in ("apa", "ieee", "mla", "chicago"):
+    elif fmt_low in text_styles or fmt_low in CUSTOM_TEMPLATES or default_registry.get("citation_formatter", fmt_low):
         lines = []
         for idx, rec in enumerate(records, start=1):
             formatted = format_citation(rec, style=fmt_low)
-            prefix = f"[{idx}] " if fmt_low == "ieee" else ""
+            prefix = f"[{idx}] " if fmt_low in numbered_styles else ""
             lines.append(f"{prefix}{formatted}")
         content = "\n".join(lines) + ("\n" if lines else "")
     else:
