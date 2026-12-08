@@ -113,6 +113,20 @@ class PaperRecord:
     limitations: list[str] = field(default_factory=list)
     tags: list[str] = field(default_factory=list)
     notes: str = ""
+    citation_count: int = 0
+    influential_citation_count: int = 0
+    open_access_url: str = ""
+    pdf_url: str = ""
+    citations_in: list[str] = field(default_factory=list)
+    citations_out: list[str] = field(default_factory=list)
+    affiliations: list[str] = field(default_factory=list)
+    reading_status: str = "unread"
+    retraction_status: str = "active"
+    version_group_id: str = ""
+    version_stage: str = ""
+    summary: dict[str, Any] = field(default_factory=dict)
+    extracted_elements: dict[str, Any] = field(default_factory=dict)
+    reproducibility: dict[str, Any] = field(default_factory=dict)
     added_at: str = field(default_factory=utc_now_iso)
 
     def __post_init__(self) -> None:
@@ -223,6 +237,20 @@ class PaperRecord:
             limitations=list(data.get("limitations", [])),
             tags=list(data.get("tags", [])),
             notes=data.get("notes", ""),
+            citation_count=int(data.get("citation_count", 0) or 0),
+            influential_citation_count=int(data.get("influential_citation_count", 0) or 0),
+            open_access_url=data.get("open_access_url", ""),
+            pdf_url=data.get("pdf_url", ""),
+            citations_in=list(data.get("citations_in", [])),
+            citations_out=list(data.get("citations_out", [])),
+            affiliations=list(data.get("affiliations", [])),
+            reading_status=data.get("reading_status", "unread"),
+            retraction_status=data.get("retraction_status", "active"),
+            version_group_id=data.get("version_group_id", ""),
+            version_stage=data.get("version_stage", ""),
+            summary=dict(data.get("summary", {})),
+            extracted_elements=dict(data.get("extracted_elements", {})),
+            reproducibility=dict(data.get("reproducibility", {})),
             added_at=data.get("added_at", utc_now_iso()),
         )
 
