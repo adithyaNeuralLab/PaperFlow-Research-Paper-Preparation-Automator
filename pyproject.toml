@@ -3,14 +3,14 @@ requires = ["setuptools>=61.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "PaperFlow"
-version = "0.2.0"
-description = "Research Paper Preparation Automator: organize PDFs, extract metadata, detect duplicates, generate citations, check bibliography consistency, track research gaps, and produce literature-review tables."
+name = "paperflow-automator"
+version = "0.2.1"
+description = "Research Paper Preparation Automator: organize PDFs, discover literature, extract metadata, detect duplicates, generate citations, check bibliography consistency, run PRISMA SLR, and track research gaps."
 readme = "README.md"
 requires-python = ">=3.10"
 license = {text = "MIT"}
 authors = [
-    {name = "PaperFlow Contributors"}
+    {name = "Adithya M", email = "adithyam438@gmail.com"}
 ]
 keywords = [
     "research",
@@ -21,6 +21,8 @@ keywords = [
     "citations",
     "literature-review",
     "research-gaps",
+    "prisma",
+    "rag",
 ]
 classifiers = [
     "Development Status :: 4 - Beta",
@@ -33,6 +35,12 @@ classifiers = [
     "Topic :: Scientific/Engineering",
     "Topic :: Text Processing",
 ]
+
+[project.urls]
+Homepage = "https://github.com/adithyaNeuralLab/PaperFlow-Research-Paper-Preparation-Automator"
+Repository = "https://github.com/adithyaNeuralLab/PaperFlow-Research-Paper-Preparation-Automator"
+Issues = "https://github.com/adithyaNeuralLab/PaperFlow-Research-Paper-Preparation-Automator/issues"
+Documentation = "https://github.com/adithyaNeuralLab/PaperFlow-Research-Paper-Preparation-Automator#readme"
 
 [project.optional-dependencies]
 pdf = ["pypdf>=4.0"]

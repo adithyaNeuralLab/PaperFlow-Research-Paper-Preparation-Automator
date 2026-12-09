@@ -99,7 +99,7 @@ class PaperLibrary:
             BackupManager(self.project_file.parent / ".paperflow_backups").create_backup(self.project_file)
         self.updated_at = utc_now_iso()
         payload = {
-            "version": "0.2.0",
+            "version": "0.2.1",
             "updated_at": self.updated_at,
             "privacy": self.privacy.to_dict(),
             "papers": [p.to_dict(include_full_text=include_full_text) for p in self.papers],

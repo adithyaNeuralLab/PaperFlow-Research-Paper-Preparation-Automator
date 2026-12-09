@@ -62,7 +62,7 @@ from .validation import ValidationResult, normalize_author_name, normalize_venue
 from .versions_alerts import AlertManager, AlertMatch, AlertSubscription, PaperVersionLink, VersionTracker
 from .web_ui import PaperFlowWebServer
 
-__version__ = "0.2.0"
+__version__ = "0.2.1"
 
 __all__ = [
     "AlertManager",

@@ -31,15 +31,21 @@
 Requires Python 3.10+. Core functionality and the CLI require zero third-party dependencies.
 
 ```bash
+pip install paperflow-automator
+```
+
+With optional PDF parser enhancement (`pypdf`):
+
+```bash
+pip install "paperflow-automator[pdf]"
+```
+
+Or install from source:
+
+```bash
 git clone https://github.com/adithyaNeuralLab/PaperFlow-Research-Paper-Preparation-Automator.git
 cd PaperFlow-Research-Paper-Preparation-Automator
 pip install -e .
-```
-
-Optional PDF parser enhancement:
-
-```bash
-pip install -e ".[pdf]"
 ```
 
 ## Quick Start
